@@ -1,0 +1,49 @@
+
+## 
+```{r}
+site="https://mirrors.tuna.tsinghua.edu.cn/CRAN"
+#
+package_list = c("grid","ggplot2","gridExtra","vegan","reshape2","RColorBrewer","ggrepel")
+#
+for(p in package_list){
+	if(!suppressWarnings(suppressMessages(require(p, character.only = TRUE, quietly = TRUE, warn.conflicts = FALSE)))){
+		install.packages(p, repos=site)
+		suppressWarnings(suppressMessages(library(p, character.only = TRUE, quietly = TRUE, warn.conflicts = FALSE)))
+  }
+}
+# Loading necessary R packages
+ library(dplyr)  # 
+ library(ggplot2)  # 
+ library(cowplot)  # 
+ library(ggpubr)  # 
+ library(gridExtra)  # 
+ 
+# Reading data
+data <- read.csv('soil properties merged.csv', row.names = 1)  
+
+levels(data$Group)
+data$Group <- factor(data$Group, levels = c("Rhizosphere", "Root", "Stem", "Leaf"))
+
+plot <-ggplot(data = data, aes(x = shannon, y = AI, color = Group)) +
+geom_point(size = 3,alpha = 0.2,show.legend=FALSE) +
+geom_smooth(method = 'lm', formula = y~x, se=FALSE,size=2) + 
+    stat_cor(method = "pearson",size=5) +
+  scale_color_manual(values = c("#ab1d22","#206864", "#fac03d","#4CAF50"))+
+  theme_bw() +
+  theme(plot.title = element_text(hjust =0.5,colour="black",face="bold",size=25), #
+        axis.text.x=element_text(hjust = 0.5,colour="black",size=18), #
+        axis.text.y=element_text(hjust=0.5,colour="black",size=18), #
+        axis.title.x=element_text(size=20,face="bold"),#
+        axis.title.y=element_text(size=20,face="bold"), #
+        panel.border = element_rect(size = 2, fill = NA),
+        panel.grid.major = element_blank(), #
+        panel.grid.minor = element_blank())+ 
+  theme(legend.title = element_text(size = 20),
+        legend.text = element_text(size = 20),
+        legend.key = element_blank())
+
+plot
+ggsave('shannon AI.pdf', plot,width =8,height=6,
+       units ='in',
+       dpi =300)
+```

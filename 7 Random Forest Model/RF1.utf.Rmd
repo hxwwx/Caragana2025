@@ -1,0 +1,85 @@
+
+
+```{r}
+
+otu <- read.csv('core84merged_data.csv', row.names = 1)
+otu <- scale(otu, center = TRUE, scale = TRUE)
+otu1 <-otu[,1:85]
+
+################
+##rfPermute 
+library(rfPermute)
+MF <- otu[, 88]
+
+
+set.seed(123)
+otu_rfP <- rfPermute(otu1, MF, importance = TRUE, ntree = 5000, nrep = 1000, num.cores = 1)
+otu_rfP
+
+importance_otu.scale <- data.frame(importance(otu_rfP, scale = TRUE), check.names = FALSE)
+importance_otu.scale
+
+importance_otu.scale.pval <- (otu_rfP$pval)[ , , 2]
+importance_otu.scale.pval
+
+
+plot(importance(otu_rfP, scale = TRUE))
+
+importance_otu.scale <- importance_otu.scale[order(importance_otu.scale$'%IncMSE', decreasing = TRUE), ]
+
+library(ggplot2)
+
+importance_otu.scale$OTU_name <- rownames(importance_otu.scale)
+importance_otu.scale$OTU_name <- factor(importance_otu.scale$OTU_name, levels = importance_otu.scale$OTU_name)
+
+p <- ggplot() +
+geom_col(data = importance_otu.scale, aes(x = OTU_name, y = `%IncMSE`), width = 0.5, fill = '#FFC068', color = NA) +
+labs(title = NULL, x = NULL, y = 'Increase in MSE (%)', fill = NULL) +
+theme(panel.grid = element_blank(), panel.background = element_blank(), axis.line = element_line(colour = 'black')) +
+theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+scale_y_continuous(expand = c(0, 0), limit = c(-10, 100))
+
+p
+
+
+for (OTU in rownames(importance_otu.scale)) {
+    importance_otu.scale[OTU,'%IncMSE.pval'] <- importance_otu.scale.pval[OTU,'%IncMSE']
+    if (importance_otu.scale[OTU,'%IncMSE.pval'] >= 0.05) importance_otu.scale[OTU,'%IncMSE.sig'] <- ''
+    else if (importance_otu.scale[OTU,'%IncMSE.pval'] >= 0.01 & importance_otu.scale[OTU,'%IncMSE.pval'] < 0.05) importance_otu.scale[OTU,'%IncMSE.sig'] <- '*'
+    else if (importance_otu.scale[OTU,'%IncMSE.pval'] >= 0.001 & importance_otu.scale[OTU,'%IncMSE.pval'] < 0.01) importance_otu.scale[OTU,'%IncMSE.sig'] <- '**'
+    else if (importance_otu.scale[OTU,'%IncMSE.pval'] < 0.001) importance_otu.scale[OTU,'%IncMSE.sig'] <- '***'
+}
+
+p <- p +
+geom_text(data = importance_otu.scale, aes(x = OTU_name, y = `%IncMSE`, label = `%IncMSE.sig`), nudge_y = 1)
+
+p
+
+write.table(importance_otu.scale, file = "L PCOA2.txt", sep = "\t", quote = FALSE, row.names = TRUE)
+ggsave('L PCOA2.pdf', p,width =12,height=8,units ='in',dpi =300)
+################
+##A3 
+library(A3)
+library(randomForest)
+otu2<-data.frame(MF)
+otu2
+
+OTU3<-cbind(otu1,otu2)
+
+set.seed(123)
+otu_forest.pval <- a3(MF~., data = OTU3,model.fn = randomForest, p.acc = 0.01, model.args = list(importance = TRUE, ntree = 500))
+otu_forest.pval
+
+
+p <- p +
+annotate('text', label = sprintf('italic(P) < %.3f', 0.01), x = 9, y = 12, size = 3, parse = TRUE)
+
+p <- p +
+annotate('text', label = 'nitrogen storage', x = 9, y = 15, size = 4) +
+annotate('text', label = sprintf('italic(R^2) == %.2f', 96.14), x = 9, y = 13, size = 3, parse = TRUE)
+
+p
+ggsave("HXW HF1.pdf",p, width =183 , height =114,units = "mm" )
+
+```
+

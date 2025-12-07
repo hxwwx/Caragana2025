@@ -1,0 +1,99 @@
+
+
+## 
+
+```{r}
+library(tidyverse)
+library(dplyr)
+
+otu <- read.delim('otutab_rare.txt', row.names = 1, stringsAsFactors = FALSE)
+otu[,-ncol(otu)] <- t(t(otu[,-ncol(otu)])/colSums(otu[,-ncol(otu)])*100)
+
+group <- read.delim('group.txt', row.names = 1, stringsAsFactors = FALSE)
+
+
+ 
+Nindividuals_S <- rep(0, nrow(otu))
+for (i in unique(group$Group)) {
+        otu_group_i <- otu[ ,rownames(subset(group, Group == i))]
+        Nindividuals_S <- Nindividuals_S + rowMeans(otu_group_i)  
+}
+ 
+spec_occu <- NULL
+for (i in unique(group$Group)) {
+        otu_group_i <- otu[ ,rownames(subset(group, Group == i))]
+        Nindividuals_SH <- apply(otu_group_i, 1, mean)  
+        Specificity <- Nindividuals_SH / Nindividuals_S  
+        Nsites_H <- ncol(otu_group_i)  
+        Nsites_SH <- apply(otu_group_i, 1, function(x) sum(x>0))  
+        Occupancy <- Nsites_SH / Nsites_H  
+        spec_occu_group_i <- data.frame(Group = i, OTU = rownames(otu_group_i), Specificity = Specificity, Occupancy = Occupancy, Abundance_mean = rowMeans(otu_group_i), Taxonomy = otu$Phylum)
+        spec_occu <- rbind(spec_occu, spec_occu_group_i)  
+}
+head(spec_occu) 
+ 
+
+write.table(spec_occu, 'spec_occu.txt', row.names = FALSE, sep = '\t', quote = FALSE)
+spec_occu1 <- read.delim('spec_occu.txt',row.names = FALSE, quote = FALSE)
+
+library(dplyr)
+
+target_phyla <- c('Proteobacteria', 'Actinobacteria', 'Acidobacteria', 
+                  'Bacteroidetes', 'Firmicutes')
+tax_levels <- c(target_phyla, 'Others')
+
+
+spec_occu <- spec_occu %>%
+  mutate(
+    Taxonomy = if_else(
+      Taxonomy %in% target_phyla, 
+      Taxonomy, 
+      "Others"
+    ),
+    Taxonomy = factor(Taxonomy, levels = tax_levels)
+  )
+
+library(ggplot2)
+ 
+spec_occu$Group <- factor(spec_occu$Group, levels = c("Rhizosphere", "Root", "Stem", "Leaf"))
+p1 <- ggplot(spec_occu, aes(Occupancy, Specificity)) +
+geom_point(aes(size = log10(Abundance_mean), color = Taxonomy)) +
+#geom_jitter(aes(size = log10(Abundance_mean), color = Taxonomy)) +  
+scale_size(breaks = c(1, 0, -1, -2), labels = c(expression(10), expression(1), expression(0.1), expression(0.01)), range = c(0, 4)) +
+scale_color_manual(values = c('#F8766D', '#CD9600', '#00A9FF', '#00BE67', '#7CAE00', '#A19E9E'), limits = c('Proteobacteria', 'Actinobacteria', 'Acidobacteria', 'Bacteroidetes', 'Firmicutes', 'Others')) +
+theme(panel.grid = element_blank(), panel.background = element_rect(fill = 'white', color = 'gray30'), legend.key = element_blank()) +
+facet_wrap(~Group, ncol = 2) +
+scale_x_continuous(breaks = c(0, 0.5, 1), expand = c(0, 0), limit = c(0, 1)) +
+scale_y_continuous(breaks = c(0, 0.5, 1), expand = c(0, 0), limit = c(0, 1)) +
+labs(x = 'Occupancy', y = 'Specificity', size = 'Average relative abundance (%)', color = 'Taxonomy') +
+coord_cartesian(clip = 'off')+
+theme(panel.spacing = unit(0.8, "cm")) 
+ 
+p1
+
+p <- p1 + 
+geom_segment(aes(x = 0.7, xend = 1, y = 0.7, yend = 0.7), linetype = 2)+
+geom_segment(aes(x = 0.7, xend = 0.7, y = 0.7, yend = 1), linetype = 2)+
+theme(text = element_text(size=12))
+
+p2 <- p +theme(text = element_text(size=14))
+
+ggsave('p6.pdf', p2,width =10,height=8,
+       units ='in',
+       dpi =300)
+
+
+spec_occu_specialist <- subset(spec_occu, Specificity >= 0.7 & Occupancy >= 0.7)
+head(spec_occu_specialist)
+ 
+
+write.table(spec_occu_specialist, 'spec_occu_specialist.txt', row.names = FALSE, sep = '\t', quote = FALSE)
+
+```
+
+
+
+
+
+
+	

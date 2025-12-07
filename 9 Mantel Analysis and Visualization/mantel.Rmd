@@ -1,0 +1,54 @@
+
+
+```{r}
+micro <- read.delim('otutab_RS.txt', row.names = 1)
+micro <- t(micro)
+env <- read.delim('asv.txt', row.names = 1)
+env <- scale(env)
+
+
+library(linkET)
+library(ggplot2)
+library(dplyr)
+library(vegan)
+
+
+mantel <- mantel_test(spec = micro, env = env) %>% 
+  mutate(rd = cut(r, breaks = c(-Inf, 0.2, 0.4, Inf),labels = c("< 0.2", "0.2 - 0.4", ">= 0.4")),
+         pd = cut(p, breaks = c(-Inf, 0.01, 0.05, Inf),labels = c("< 0.01", "0.01 - 0.05", ">= 0.05")))
+
+write.table(mantel, file = "RSmantel.txt", sep = "\t", quote = FALSE, row.names = TRUE)
+mantel <- read.delim('RSmantel.txt', row.names = 1)
+
+p1=qcorrplot(correlate(env),type = "upper",diag = F)+
+  geom_square()+ 
+  geom_couple(aes(colour = pd,size = rd),data = mantel,curvature = 0.1,node.colour = c("black", "grey"),
+              node.fill = c("#FF525E", "grey"),
+              node.size = c(3, 2))+
+  scale_size_manual(values = c(1,1.5,2))+
+  scale_fill_gradientn(colours = RColorBrewer::brewer.pal(11, "RdBu"),limits = c(-1, 1))+
+  scale_colour_manual(values = c("#D95F02","#5AB328","gray88"))+ 
+  guides(size = guide_legend(title = "Mantel's r",override.aes = list(colour = "grey35"),order = 2),
+         colour = guide_legend(title = "Mantel's p", override.aes = list(size = 3),order = 1),
+         fill = guide_colorbar(title = "Pearson's r", order = 3))+
+  theme(legend.key = element_blank())+
+geom_mark(size = 4,
+only_mark = T,
+sig_level = c(0.05, 0.01, 0.001),
+sig_thres = 0.05)
+
+p1
+
+
+
+
+
+
+ggsave('MANTELAI.pdf', p1,
+       width =8,
+       height=8,
+       units ='in',
+       dpi =300)
+
+```
+

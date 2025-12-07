@@ -1,0 +1,166 @@
+---
+title: "Diversity analysis"
+author: "Yong-Xin Liu, Tao Wen"
+date: "`r Sys.Date()`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Vignette Title}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+#  Introduction
+
+## Installation
+
+The [amplicon R package](https://github.com/microbiota)
+facilitates statistics and visualization of amplicon profiling data, in
+particular 16S and ITS alpha / beta diversity, and taxonomy composition.
+
+```{r install, echo=TRUE}
+
+p_list = c("ggplot2", "BiocManager", "devtools")
+for(p in p_list){if (!requireNamespace(p)){install.packages(p)}
+    library(p, character.only = TRUE, quietly = TRUE, warn.conflicts = FALSE)}
+
+if (!requireNamespace("ggtree", quietly = TRUE))
+    BiocManager::install("ggtree")
+
+
+library(devtools)
+if(!requireNamespace("amplicon", quietly = TRUE))
+  install_github("microbiota/amplicon")
+
+#Load the package
+suppressWarnings(suppressMessages(library(amplicon)))
+```
+
+## Design/Metadata
+
+Setting the basic parameter
+
+```{r parameter, warning=FALSE}
+# Data reading
+metadata = read.table("metadata.txt", header=T, row.names=1, sep="\t", comment.char="", stringsAsFactors = F)
+head(metadata, n = 3)
+# colnames of group ID in metadata
+group = "Compartments"
+# Output figure width and height  
+width = 183
+height = 114
+
+```
+
+# Alpha diversity
+
+##  Boxplot+Statistics
+
+Plotting each figure mainly include three step:
+
+1. Reading data and viewing format;
+2. Paramters adjustment and plotting;
+3. Saving figure.
+
+```{r alpha_boxplot, fig.show='asis', fig.width=4, fig.height=2.5}
+
+alpha_div = read.table("alpha/alpha_pd.txt", header=T, row.names=1, sep="\t", comment.char="")
+head(alpha_div, n = 3)
+# capitalize
+library(Hmisc)
+colnames(alpha_div) = capitalize(colnames(alpha_div))
+colnames(alpha_div)
+# "Richness","Chao1","ACE","Shannon","Simpson","Invsimpson"  
+alpha_index = "PD"
+
+# Plotting alpha diversity Richness boxplot and stat
+p = alpha_boxplot(alpha_div, index = alpha_index, metadata, groupID = group)
+
+# Saving figure
+
+ggsave(paste0("alpha/alpha_boxplot_",alpha_index,".pdf"), p, width = width, height = height, units = "mm")
+
+p1 = p
+
+colnames(alpha_div)
+p = alpha_boxplot(alpha_div, index = "Shannon", metadata, groupID = group)
+ggsave(paste0("alpha/alpha_boxplot_",alpha_index,".pdf"), p, width = width, height = height, units = "mm")
+
+
+colnames(metadata)
+alpha_boxplot(alpha_div, index = "Chao1", metadata, groupID = "Site")
+```
+
+
+## Rarefaction curve and standard error
+
+```{r alpha_rare, fig.show='asis', fig.width=4, fig.height=2.5}
+# Data reading
+alpha_rare = read.table("alpha/alpha_rare.txt", header=T, row.names=1, sep="\t", comment.char="")
+alpha_rare[1:3, 1:3]
+
+# Plotting alpha rarefaction curve in group mean with standard error
+(p = alpha_rare_curve(alpha_rare, metadata, groupID = group))
+
+# Saving figure
+ggsave("alpha/alpha_rarefaction_curve.pdf", p, width = width, height = height, units = "mm")
+p2 = p
+```
+
+# Beta diversity 
+
+## PCoA
+
+principal coordinate analysis (PCoA)
+
+```{r beta_pcoa, fig.show='asis', fig.width=4, fig.height=2.5}
+
+distance_type = "bray_curtis"
+# Data reading
+distance_mat = read.table(paste0("beta/",distance_type,".txt"), header=T, row.names=1, sep="\t", comment.char="")
+distance_mat[1:3, 1:3]
+
+# Plotting Constrained PCoA based on distance matrix
+(p = beta_pcoa(distance_mat, metadata, groupID = group))
+p
+# Saving figure
+ggsave(paste0("beta/pcoa_",distance_type,".pdf"), p, width = width, height = height, units = "mm")
+p3 = p
+
+# statistic each pairwise by adonis
+beta_pcoa_stat(distance_mat, metadata, groupID = group)
+# 结果文件默认见beta_pcoa_stat.txt
+```
+
+
+# Taxonomy stackplot
+
+
+Samples and groups
+
+```{r taxonomy, fig.show='asis', fig.width=4, fig.height=2.5}
+# Set the analysis level: Phylum (p), Class (c), Order (o), Family (f), Genus (g)
+tax_level = "g"
+# Data reading
+tax_phylum = read.table(paste0("tax/sum_", tax_level, ".txt"), header=T, row.names=1, sep="\t", comment.char="")
+tax_phylum[1:3, 1:3]
+
+
+# Plotting samples taxonomy composition
+(p = tax_stackplot(tax_phylum, metadata, topN = 8, groupID = group, style = "sample", sorted = "abundance"))
+p5 =p
+ggsave(paste0("tax/", tax_level,"_sample.pdf"), p, width = width, height = height, units = "mm")
+
+# Plotting groups taxonomy composition
+(p = tax_stackplot(tax_phylum, metadata, topN = 8, groupID = group, style = "group", sorted = "abundance"))
+p6 = p
+ggsave(paste0("tax/", tax_level,"_group.pdf"), p, width = width, height = height, units = "mm")
+
+
+```

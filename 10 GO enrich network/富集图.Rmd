@@ -1,0 +1,60 @@
+---
+
+---
+
+```{r}
+
+library(pkgload)
+library(devtools)
+#install.packages("pkgload")
+
+install_github('ievaKer/aPEAR')
+
+library(aPEAR)
+
+
+available_packages <- available.packages()
+available_packages["arules", ]
+install.packages("arules")
+install.packages("arules", type = "source")
+
+remotes::install_version("arules", version = "1.7-5")
+library(arules)
+
+remotes::install_local("C:/Users/Administrator/Desktop/aPEAR-main.zip")
+
+
+library(aPEAR)        # 通路富集分析和可视化
+library(ggplot2)      # 图形绘制
+library(ggrepel)      # 标签防重叠
+
+
+enrich<- read.csv('GOEnrich1.csv', row.names = 1)
+
+p<- enrichmentNetwork(enrich,
+            colorBy = "p.adjust",
+            nodeSize = "Count",
+            clustMethod = "markov",
+            drawEllipses = TRUE,
+          repelLabels = T,
+          fontSize = 4,
+          colorType = "pval",
+          minClusterSize = 2)
+
+
+go_res <- dplyr::filter(enrich, p.adjust<= 0.001)
+go_res <- enrich[-25,] 
+
+p <- enrichmentNetwork(enrich,
+                   colorBy = 'p.adjust',
+                   nodeSize = 'Count',
+                   drawEllipses = TRUE,
+                   fontSize = 4,
+                   colorType = "pval")
+
+ggsave('p2.pdf', p,width =6,height=8,
+       units ='in',
+       dpi =300)
+
+
+```

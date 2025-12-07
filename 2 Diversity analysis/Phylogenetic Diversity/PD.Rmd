@@ -1,0 +1,16 @@
+
+
+```{r}
+library(ape)
+library(picante)
+library(vegan)
+#读取 OTU 丰度表
+otu <- read.delim('otutab.txt', row.names = 1, sep = '\t', stringsAsFactors = FALSE, check.names = FALSE)
+otu <- data.frame(t(otu))
+# 读取树文件
+tree <- read.tree("otus.treefile")
+alpha_pd <- pd(otu, tree, include.root = FALSE)
+#输出保存在本地
+write.csv(alpha_pd,'alpha_pd.csv',quote=FALSE)
+
+```

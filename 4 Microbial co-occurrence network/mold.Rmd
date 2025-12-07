@@ -1,0 +1,111 @@
+---
+
+---
+
+```{r}
+
+library(Hmisc)
+
+genus <- read.delim('OTU_R.txt', row.names = 1)
+
+row = as.numeric(length(row.names(genus)))
+
+col = as.numeric(length(colnames(genus)))
+
+col_sum = rep(colSums(genus), row)
+
+col_sum = matrix(col_sum, nrow = col, ncol = row)
+
+genus_relative=genus/t(col_sum)
+
+genus=genus_relative
+module34 <- read.csv('SCF3.csv', row.names = 1)
+
+genus <- genus[which(rowSums(genus) >= 0.005), ]    
+
+genus1 <- genus
+genus1[genus1>0] <- 1
+genus <- genus[which(rowSums(genus1) >= 3), ]    
+
+genus_corr <- rcorr(t(genus), type = 'spearman')
+
+r <- genus_corr$r
+r[abs(r) < 0.65] <- 0
+
+p <- genus_corr$P
+p <- p.adjust(p, method = 'BH')    
+p[p>=0.01] <- -1
+p[p<0.01 & p>=0] <- 1
+p[p==-1] <- 0
+
+z <- r * p
+diag(z) <- 0   
+head(z)[1:6,1:6]
+
+
+write.table(data.frame(z, check.names = FALSE), 'w-p_corr.matrix.txt', col.names = NA, sep = '\t', quote = FALSE)
+
+
+library(igraph)
+
+g <- graph.adjacency(z, weighted = TRUE, mode = 'undirected')
+g
+
+g <- simplify(g)
+
+g <- delete.vertices(g, names(degree(g)[degree(g) == 0]))
+
+E(g)$correlation <- E(g)$weight
+E(g)$weight <- abs(E(g)$weight)
+
+
+tax <- read.delim('taxonomy.txt', row.names = 1)
+tax <- tax[as.character(V(g)$name), ]
+
+
+V(g)$Phylum <- tax$Phylum
+V(g)$Class <- tax$Class
+V(g)$Order <- tax$Order
+V(g)$Family <- tax$Family
+V(g)$Genus <- tax$Genus
+
+g
+plot(g)
+
+
+adj_matrix <- as.matrix(get.adjacency(g, attr = 'correlation'))
+write.table(data.frame(adj_matrix, check.names = FALSE), 'w-p_matrix.txt', col.names = NA, sep = '\t', quote = FALSE)
+
+
+edge <- data.frame(as_edgelist(g))   
+
+edge_list <- data.frame(
+    source = edge[[1]],
+    target = edge[[2]],
+    weight = E(g)$weight,
+    correlation = E(g)$correlation
+)
+head(edge_list)
+
+write.csv(edge_list, 'w-edge.csv', row.names = FALSE, quote = FALSE)
+
+
+node_list <- data.frame(
+    label = names(V(g)),
+    phylum = V(g)$Phylum,
+    class = V(g)$Class,
+    order = V(g)$Order,
+    family = V(g)$Family,
+    genus = V(g)$Genus
+)
+head(node_list)
+
+write.csv(node_list, 'w-node.csv',row.names = FALSE, quote = FALSE)
+
+
+write.graph(g, 'w-network.graphml', format = 'graphml')
+
+
+```
+
+	
